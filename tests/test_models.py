@@ -4,6 +4,7 @@ import pytest
 from forecastkit.data import make_synthetic
 from forecastkit.metrics import coverage, mae, mase, pinball, rmse, smape
 from forecastkit.models.baselines import Drift, MovingAverage, Naive, SeasonalNaive
+from forecastkit.models.decomposition import SeasonalDecomposition
 from forecastkit.models.holtwinters import HoltWinters
 from forecastkit.models.registry import MODEL_NAMES, build_model
 from forecastkit.models.ridge import RidgeLag
@@ -57,6 +58,43 @@ def test_ridge_lag_tracks_seasonal_series() -> None:
     m = RidgeLag(lags=12)
     m.fit(y[:148])
     assert mae(y[148:], m.predict(12)) < 2.0
+
+
+def test_seasonal_decomposition_recovers_linear_trend_without_season() -> None:
+    y = 3.0 + 2.0 * np.arange(20, dtype=float)
+    m = SeasonalDecomposition(season=1)
+    m.fit(y)
+    pred = m.predict(3)
+    assert pred.tolist() == pytest.approx([43.0, 45.0, 47.0])
+
+
+def test_seasonal_decomposition_tracks_seasonal_series() -> None:
+    y = make_synthetic(160, season=12, noise=0.2, seed=3)
+    m = SeasonalDecomposition(season=12)
+    m.fit(y[:148])
+    assert mae(y[148:], m.predict(12)) < 2.0
+
+
+def test_seasonal_decomposition_handles_odd_season() -> None:
+    y = make_synthetic(140, season=7, noise=0.2, seed=4)
+    m = SeasonalDecomposition(season=7)
+    m.fit(y[:126])
+    assert mae(y[126:], m.predict(14)) < 2.0
+
+
+def test_seasonal_decomposition_requires_two_seasons() -> None:
+    with pytest.raises(ValueError):
+        SeasonalDecomposition(season=12).fit(np.arange(10, dtype=float))
+
+
+def test_seasonal_decomposition_season_must_be_positive() -> None:
+    with pytest.raises(ValueError):
+        SeasonalDecomposition(season=0)
+
+
+def test_seasonal_decomposition_unfitted_raises() -> None:
+    with pytest.raises(RuntimeError):
+        SeasonalDecomposition(season=4).predict(1)
 
 
 def test_registry_builds_every_name_and_rejects_unknown() -> None:

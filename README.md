@@ -38,6 +38,7 @@ flowchart LR
 | `moving_average` | flat forecast at the recent mean |
 | `holt_winters` | level, trend and additive seasonality, parameters chosen by grid search |
 | `ridge_lag` | ridge regression on lagged values and a time index, forecast recursively |
+| `seasonal_decompose` | centered moving-average trend plus seasonal indices, extrapolated by OLS |
 
 ## Setup
 
@@ -100,6 +101,11 @@ print(out.model, out.forecast[:3], out.lower[:3], out.upper[:3])
 - **Model choice is by MAE on the same folds for every model**, so the comparison is fair.
   The trade-off is cost: auto mode refits every model at every origin, so it is meant for
   series of a few thousand points at most. The API enforces a size cap for that reason.
+- **`seasonal_decompose` fits a single trend line and a fixed seasonal index for the whole
+  series**, unlike Holt-Winters which lets both adapt over time. That makes it a good, cheap
+  check for series with a stable trend and seasonal shape, and a poor fit once either one
+  drifts partway through the data. Its moving-average trend handles both odd and even seasons,
+  the classic case for monthly or quarterly data.
 - **Limitations.** Holt-Winters is additive only, the grid is coarse, and the ridge model does not
   use external regressors. Real demand data usually needs holidays and price or promotion
   features, which would be the natural next step.
